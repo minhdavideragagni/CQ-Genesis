@@ -1,0 +1,2 @@
+/* Tabler provides the design system. Only layout and editing adjustments. */
+[hidden]{display:none!important}.nav-tabs{flex-wrap:wrap}.nav-tabs .nav-link{white-space:nowrap}textarea{resize:vertical}output{float:right}.cq-table textarea{min-width:10rem;min-height:4rem}.cq-table .cq-question{min-width:17rem}.cq-table select{min-width:8rem}pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:28rem;overflow:auto}summary{cursor:pointer}@media(min-width:1200px){.container-xl{max-width:1450px}}
