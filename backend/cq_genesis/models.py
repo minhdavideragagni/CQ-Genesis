@@ -17,6 +17,12 @@ CountMode = Literal[
 ]
 
 
+class PerspectiveInput(BaseModel):
+    id: str = Field(min_length=1, max_length=40, pattern=r"^[A-Za-z][A-Za-z0-9_-]*$")
+    text: str = Field(min_length=1)
+    priority: int = Field(ge=0, le=100)
+
+
 class GenerationSettings(BaseModel):
     provider: str = "openai"
     model: str
@@ -64,6 +70,13 @@ class CompetencyQuestion(BaseModel):
 
     notes: str | None = None
 
+    # Optional annotations used by the perspective-aware workflow.
+    story_ids: list[str] = Field(default_factory=list)
+    dataset_relation: Literal[
+        "represented", "missing", "uncertain", "not_assessed"
+    ] = "not_assessed"
+    dataset_fields: list[str] = Field(default_factory=list)
+
 
 class GenerationMetadata(BaseModel):
     provider: str
@@ -89,7 +102,13 @@ class GenerationMetadata(BaseModel):
     completion_tokens: int | None = None
     total_tokens: int | None = None
 
-    validation_notes: list[str] = []
+    validation_notes: list[str] = Field(default_factory=list)
+    perspective_priorities: dict[str, int] = Field(default_factory=dict)
+
+
+class CoverageReview(BaseModel):
+    story_id: str
+    unaddressed_needs: list[str] = Field(default_factory=list)
 
 
 class GenerationResponse(BaseModel):
@@ -97,6 +116,7 @@ class GenerationResponse(BaseModel):
     metadata: GenerationMetadata
 
     raw_output: str | None = None
+    coverage_review: list[CoverageReview] = Field(default_factory=list)
 
 
 class ColumnProfile(BaseModel):
