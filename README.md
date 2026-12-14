@@ -97,6 +97,41 @@ The repository follows a modular architecture that separates the user interface 
 | ⚙️ REST API | https://cq-genesis-api.onrender.com |
 | 📘 API Documentation | https://cq-genesis-api.onrender.com/docs |
 
+### Perspective-aware web workspace (in development)
+
+The [`web/`](./web) directory contains a separate, browser-based interface for
+eliciting CQs from **distinct user stories** and an optional structured dataset.
+It is a research prototype on its own branch while the existing Streamlit app
+remains available. The included illustrative output works without an API key;
+live generation calls the same FastAPI backend as Streamlit.
+
+To inspect the interface locally:
+
+```bash
+python3 -m http.server 4173 --directory web
+```
+
+Open `http://localhost:4173`, select **Load a small example**, then **Preview an
+illustrative result**. For live generation, provide a model ID and your own
+provider key. The key stays in browser memory during this page session, is sent
+to the configured CQ-Genesis API for the provider call, and is omitted from the
+exported perspective passport. To use a local backend, expand **Additional
+settings** and set the API URL to `http://localhost:8000`.
+
+The API now also accepts `perspectives_json`: an array of objects with distinct
+`id`, `text`, and `priority` fields whose percentages total 100. Its response
+adds `story_ids`, `dataset_relation`, and `dataset_fields` for each CQ, plus a
+proposed `coverage_review` for potentially unaddressed needs, while
+retaining the previous fields for the Streamlit client. Story associations and
+dataset assessments are generated proposals for review. In the web UI,
+revisions, exclusions and additions are captured in an exportable passport.
+The optional alternative-priority comparison makes a **second** model request;
+single pairs of LLM runs cannot establish a causal priority effect.
+
+The GitHub Pages workflow is ready for use after the branch has been reviewed
+and Pages is configured to deploy with GitHub Actions. Pages serves only the
+browser interface; the FastAPI service remains separately hosted.
+
 ---
 
 ## Local Installation

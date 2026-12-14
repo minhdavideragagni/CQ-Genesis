@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CQ-Genesis — Perspective-aware workspace</title>
+  <meta name="description" content="Generate, compare and review competency questions across distinct user stories and structured data.">
+  <link rel="stylesheet" href="./styles.css">
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="top-inner"><a class="wordmark" href="./">CQ-Genesis<span class="mark">/</span></a><span class="version">Perspective-aware workspace · Research prototype</span><a class="repo-link" href="https://github.com/minhdavideragagni/CQ-Genesis">Source code ↗</a></div>
+  </header>
+  <main class="page">
+    <div class="page-head"><div><p class="kicker">Ontology requirements</p><h1>Keep the questions distinct.</h1><p>Generate competency questions from separate information needs and, optionally, a structured dataset. Inspect what each question serves and where the data falls short.</p></div><button id="load-example" class="quiet" type="button">Load a small example</button></div>
+    <div class="workspace">
+      <section class="input-column" aria-label="Generation input">
+        <div class="section-heading"><span class="step">01</span><div><h2>Requirement sources</h2><p>Each story remains identifiable in the output.</p></div></div>
+        <div id="stories" class="stories"></div>
+        <button id="add-story" class="text-button" type="button">+ Add user story</button>
+        <div class="field dataset"><label for="dataset">Structured data <span class="optional">optional</span></label><input id="dataset" type="file" accept=".csv,.tsv,.xlsx,.json,.xml"><p class="help">CSV, TSV, XLSX, JSON or XML. A profile and representative sample are sent to the model.</p></div>
+        <div class="field"><label for="dataset-context">What does the dataset represent? <span class="optional">optional</span></label><textarea id="dataset-context" rows="3" placeholder="Domain, unit of observation, provenance, ambiguous fields…"></textarea></div>
+        <div class="section-heading second"><span class="step">02</span><div><h2>Generation settings</h2><p>Priorities guide attention; they are not quotas.</p></div></div>
+        <div class="priority-head"><strong>Requested attention</strong><span id="priority-total">100% allocated</span></div><div id="priority-bars" class="priority-bars"></div>
+        <div class="two-col"><div class="field"><label for="provider">Provider</label><select id="provider"><option value="openai">OpenAI</option><option value="anthropic">Anthropic</option><option value="gemini">Google Gemini</option><option value="huggingface">Hugging Face</option></select></div><div class="field"><label for="model">Model ID</label><input id="model" type="text" placeholder="Enter the exact model ID" autocomplete="off"></div></div>
+        <div class="field"><label for="key">Your API key</label><input id="key" type="password" autocomplete="off" placeholder="Used for this request only"><p class="help">The key is sent to the CQ-Genesis API for the provider call. It is not stored in the browser or exported.</p></div>
+        <details class="advanced"><summary>Additional settings</summary><div class="advanced-content"><div class="two-col"><div class="field"><label for="temperature">Temperature</label><input id="temperature" type="number" min="0" max="2" step="0.1" value="0.2"></div><div class="field"><label for="tokens">Maximum output tokens</label><input id="tokens" type="number" min="500" max="16000" value="5000"></div></div><div class="two-col"><div class="field"><label for="language">Output language</label><select id="language"><option value="same_as_input">Same as input</option><option value="English">English</option><option value="Italian">Italian</option></select></div><div class="field"><label for="sample-rows">Sample rows</label><input id="sample-rows" type="number" min="0" max="100" value="10"></div></div><div class="two-col"><div class="field"><label for="count-mode">Question count</label><select id="count-mode"><option value="automatic">As needed</option><option value="fixed">Fixed number</option></select></div><div class="field" id="fixed-wrap" hidden><label for="fixed-number">Number of questions</label><input id="fixed-number" type="number" min="1" max="100" value="8"></div></div><div class="field" id="base-wrap" hidden><label for="base-url">Hugging Face compatible endpoint</label><input id="base-url" type="url" placeholder="https://…"></div><div class="field"><label for="api-url">CQ-Genesis API URL</label><input id="api-url" type="url" value="https://cq-genesis-api.onrender.com"></div></div></details>
+        <button id="generate" class="primary" type="button">Generate competency questions</button><button id="sample-output" class="text-button" type="button">Preview an illustrative result (no API call)</button><p class="help call-note">A live run uses your provider credentials and may incur provider charges. The first request can take longer if the API is starting.</p><p id="status" class="status" role="status" aria-live="polite"></p>
+      </section>
+      <section class="results-column" aria-label="Generation results">
+        <div class="section-heading"><span class="step">03</span><div><h2>Review the questions</h2><p id="result-subtitle">Generate a set to inspect its perspective coverage.</p></div></div>
+        <div id="empty-state" class="empty-state"><span class="empty-number">CQ</span><p>The set will appear here with story links, dataset assessment and a record of your revisions.</p></div>
+        <div id="results" hidden>
+          <div class="summary"><div><span class="summary-label">Questions retained</span><strong id="question-count">0</strong></div><div><span class="summary-label">Story-specific distribution</span><strong id="distribution">—</strong></div><p id="coverage-note"></p></div><div id="coverage-review" class="coverage-review"></div>
+          <div class="result-toolbar"><div id="filters" class="filters"></div><button id="add-question" class="quiet" type="button">+ Add question</button></div>
+          <div id="new-question" class="new-question" hidden><label for="new-text">Question added by the knowledge engineer</label><textarea id="new-text" rows="2" placeholder="What should the ontology be able to answer?"></textarea><div id="new-story-links" class="checkboxes"></div><div class="inline-actions"><button id="save-new" class="small-primary" type="button">Add to set</button><button id="cancel-new" class="quiet" type="button">Cancel</button></div></div>
+          <div id="question-list" class="question-list"></div>
+          <div class="review-actions"><button id="compare" class="quiet" type="button">Generate alternative priorities</button><button id="passport" class="small-primary" type="button">View passport</button></div>
+          <p class="help">An alternative is a second, explicit model request. Model variability means differences cannot be attributed to priority alone from a single pair of runs.</p>
+          <div id="comparison" class="comparison" hidden></div>
+        </div>
+      </section>
+    </div>
+  </main>
+  <dialog id="passport-dialog"><div class="dialog-head"><div><p class="kicker">Generation and review record</p><h2>Perspective passport</h2></div><button id="close-dialog" class="quiet" type="button" aria-label="Close passport">Close</button></div><div id="passport-content"></div><div class="dialog-footer"><button id="download-json" class="small-primary" type="button">Download JSON</button></div></dialog>
+</body>
+</html>
