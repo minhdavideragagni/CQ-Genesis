@@ -19,6 +19,7 @@ from backend.cq_genesis.models import (
     GenerationResponse,
     GenerationSettings,
     InputMode,
+    PerspectiveInput,
 )
 from backend.cq_genesis.profiling import (
     build_dataset_profile,
@@ -50,6 +51,7 @@ def health() -> dict[str, str]:
     return {
         "status": "ok",
         "service": "CQ-Genesis API",
+        "perspective_aware": "true",
     }
 
 
@@ -107,10 +109,25 @@ async def generate(
 
     dataset_context: str = Form(""),
     user_stories: str = Form(""),
+    perspectives_json: str = Form(""),
 
     dataset: UploadFile | None = File(None),
 ) -> GenerationResponse:
     try:
+        perspectives: list[PerspectiveInput] = []
+        if perspectives_json.strip():
+            parsed = json.loads(perspectives_json)
+            if not isinstance(parsed, list) or len(parsed) < 2:
+                raise ValueError("Provide at least two separate user stories.")
+            perspectives = [PerspectiveInput.model_validate(item) for item in parsed]
+            ids = [item.id for item in perspectives]
+            if len(ids) != len(set(ids)):
+                raise ValueError("User story IDs must be unique.")
+            if sum(item.priority for item in perspectives) != 100:
+                raise ValueError("User story priorities must add up to 100%.")
+            if input_mode == "dataset_only":
+                raise ValueError("User stories are not used in dataset-only mode.")
+
         if (
             input_mode in {
                 "dataset_only",
@@ -129,6 +146,7 @@ async def generate(
                 "multi_source",
             }
             and not user_stories.strip()
+            and not perspectives
         ):
             raise ValueError(
                 "User stories are required "
@@ -193,6 +211,7 @@ async def generate(
             base_url=base_url,
             dataset_context=dataset_context,
             user_stories=user_stories,
+            perspectives=perspectives,
             dataset_profile=dataset_profile,
             dataset_sample=dataset_sample,
         )

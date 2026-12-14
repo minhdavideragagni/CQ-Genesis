@@ -9,10 +9,12 @@ from google.genai import types
 from openai import OpenAI
 
 from .models import (
+    CoverageReview,
     GenerationMetadata,
     GenerationResponse,
     GenerationSettings,
     InputMode,
+    PerspectiveInput,
 )
 from .prompting import (
     PROMPT_VERSION,
@@ -436,7 +438,9 @@ def generate_competency_questions(
     user_stories: str,
     dataset_profile: str,
     dataset_sample: list[dict],
+    perspectives: list[PerspectiveInput] | None = None,
 ) -> GenerationResponse:
+    perspectives = perspectives or []
     messages = build_messages(
         input_mode=input_mode,
         settings=settings,
@@ -444,6 +448,7 @@ def generate_competency_questions(
         user_stories=user_stories,
         dataset_profile=dataset_profile,
         dataset_sample=dataset_sample,
+        perspectives=perspectives,
     )
 
     client = create_llm_client(
@@ -473,13 +478,40 @@ def generate_competency_questions(
         raw_output
     )
 
+    coverage_review: list[CoverageReview] = []
+    valid_ids = {item.id for item in perspectives}
+    if perspectives:
+        raw_review = parsed_output.get("coverage_review", [])
+        if isinstance(raw_review, list):
+            for entry in raw_review:
+                if not isinstance(entry, dict) or entry.get("story_id") not in valid_ids:
+                    continue
+                needs = entry.get("unaddressed_needs", [])
+                if not isinstance(needs, list):
+                    continue
+                coverage_review.append(CoverageReview(
+                    story_id=entry["story_id"],
+                    unaddressed_needs=list(dict.fromkeys(
+                        need.strip() for need in needs
+                        if isinstance(need, str) and need.strip()
+                    )),
+                ))
+
     (
         questions,
         validation_notes,
     ) = validate_questions(
         parsed_output,
         input_mode,
+        perspective_ids={item.id for item in perspectives} if perspectives else None,
     )
+    if perspectives:
+        reviewed_ids = {item.story_id for item in coverage_review}
+        for item in perspectives:
+            if item.id not in reviewed_ids:
+                validation_notes.append(
+                    f"Coverage review was not returned for {item.id}."
+                )
 
     generation_time = (
         time.perf_counter()
@@ -517,10 +549,12 @@ def generate_competency_questions(
             provider_notes
             + validation_notes
         ),
+        perspective_priorities={item.id: item.priority for item in perspectives},
     )
 
     return GenerationResponse(
         questions=questions,
         metadata=metadata,
         raw_output=raw_output,
+        coverage_review=coverage_review,
     )

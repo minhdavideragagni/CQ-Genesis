@@ -2,10 +2,10 @@ from __future__ import annotations
 
 import json
 
-from .models import GenerationSettings, InputMode
+from .models import GenerationSettings, InputMode, PerspectiveInput
 
 
-PROMPT_VERSION = "CGPS v1.1"
+PROMPT_VERSION = "CGPS v1.2"
 
 PROMPTING_STRATEGY = (
     "Structured instruction prompting"
@@ -244,7 +244,52 @@ def build_messages(
     user_stories: str,
     dataset_profile: str,
     dataset_sample: list[dict],
+    perspectives: list[PerspectiveInput] | None = None,
 ) -> list[dict[str, str]]:
+    perspectives = perspectives or []
+    perspective_instruction = ""
+    perspective_output = ""
+    coverage_output = ""
+    if perspectives:
+        perspective_instruction = """
+PERSPECTIVE-AWARE ELICITATION
+
+Each numbered user story is a separate requirement statement that may
+express several information needs. Do not merge stories into one
+generic stakeholder voice, even if they overlap.
+The priority percentages express the knowledge engineer's explicit
+preference for attention, not a strict quota and not the importance of
+the people. Preserve a meaningful question from a lower-priority story
+when it would otherwise disappear. Do not add paraphrases to satisfy
+a numerical target. Assign every CQ all and only the story IDs that
+actually support it; an empty list is appropriate for a question
+suggested solely by the data. A question may have multiple story IDs.
+
+For each CQ assess whether the available dataset represents the
+information needed to answer it (represented), lacks that information
+(missing), or its meaning is unclear (uncertain). Use not_assessed when
+no dataset was supplied. Missing data must never erase a valid need
+expressed in a user story. Cite dataset field names only in the
+dataset_fields metadata, not in the question text. These assessments
+are proposals for the knowledge engineer to verify, not facts about
+the future ontology.
+
+After selecting the CQs, inspect each story separately and list
+specific information needs from that story that remain unaddressed
+by the selected questions. Use an empty list if no clear need remains.
+This is a proposed coverage review for human verification, not a
+claim that the story has been fully satisfied.
+""".strip()
+        perspective_output = f'''      "story_ids": ["{perspectives[0].id}"],
+      "dataset_relation": "{'uncertain' if input_mode == 'multi_source' else 'not_assessed'}",
+      "dataset_fields": [],'''
+        coverage_output = ',\n  "coverage_review": ' + json.dumps(
+            [
+                {"story_id": item.id, "unaddressed_needs": []}
+                for item in perspectives
+            ],
+            ensure_ascii=False,
+        )
     system_prompt = f"""
 You are an ontology engineer specialised in the elicitation and
 formulation of Competency Questions.
@@ -292,6 +337,8 @@ Use it only to formulate abstract and ontology-oriented CQs.
 SOURCE INTERPRETATION
 
 {input_mode_instruction(input_mode)}
+
+{perspective_instruction}
 
 OPTIONAL INPUT STRUCTURES
 
@@ -437,13 +484,14 @@ Use exactly this top-level structure:
       "question": "A natural-language question ending with ?",
       "pattern": "Free-form by default; otherwise one clearly matched CQ pattern",
       "source": "dataset | user_stories | both",
+{perspective_output}
       "notes": "A short justification explaining how the CQ is grounded in the input and why the pattern is either a clear match or Free-form"
     }}
-  ]
+  ]{coverage_output}
 }}
 
 Do not return markdown, code fences, explanations, clusters,
-CQ categories, or additional top-level fields.
+CQ categories, or any other top-level fields.
 """.strip()
 
     context_parts: list[str] = [
@@ -456,7 +504,16 @@ CQ categories, or additional top-level fields.
             + dataset_context.strip()
         )
 
-    if user_stories.strip():
+    if perspectives:
+        context_parts.append(
+            "DISTINCT USER STORIES AND REQUESTED PRIORITIES:\n"
+            + json.dumps(
+                [item.model_dump() for item in perspectives],
+                indent=2,
+                ensure_ascii=False,
+            )
+        )
+    elif user_stories.strip():
         context_parts.append(
             "USER STORIES OR REQUIREMENT DESCRIPTION:\n"
             + user_stories.strip()

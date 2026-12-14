@@ -69,6 +69,7 @@ def question_fingerprint(
 def validate_questions(
     parsed_output: dict[str, Any],
     input_mode: InputMode,
+    perspective_ids: set[str] | None = None,
 ) -> tuple[
     list[CompetencyQuestion],
     list[str],
@@ -169,6 +170,42 @@ def validate_questions(
             )
         ).strip()
 
+        story_ids: list[str] = []
+        dataset_relation = "not_assessed"
+        dataset_fields: list[str] = []
+        if perspective_ids is not None:
+            supplied = raw_question.get("story_ids", [])
+            if not isinstance(supplied, list):
+                supplied = []
+            for value in supplied:
+                if isinstance(value, str) and value in perspective_ids:
+                    if value not in story_ids:
+                        story_ids.append(value)
+                else:
+                    validation_notes.append(
+                        f"Unknown story ID removed from: {question}"
+                    )
+            if source in {"user_stories", "both"} and not story_ids:
+                validation_notes.append(
+                    f"Story association needs review: {question}"
+                )
+            relation = raw_question.get("dataset_relation")
+            if relation in {"represented", "missing", "uncertain", "not_assessed"}:
+                dataset_relation = relation
+            else:
+                dataset_relation = "uncertain" if input_mode == "multi_source" else "not_assessed"
+                validation_notes.append(
+                    f"Dataset relation needs review: {question}"
+                )
+            fields = raw_question.get("dataset_fields", [])
+            if isinstance(fields, list):
+                dataset_fields = list(dict.fromkeys(
+                    f.strip() for f in fields if isinstance(f, str) and f.strip()
+                ))
+            if input_mode == "user_stories_only":
+                dataset_relation = "not_assessed"
+                dataset_fields = []
+
         questions.append(
             CompetencyQuestion(
                 id=f"CQ{len(questions) + 1}",
@@ -176,6 +213,9 @@ def validate_questions(
                 pattern=pattern or "Free-form",
                 source=source,
                 notes=notes or None,
+                story_ids=story_ids,
+                dataset_relation=dataset_relation,
+                dataset_fields=dataset_fields,
             )
         )
 
